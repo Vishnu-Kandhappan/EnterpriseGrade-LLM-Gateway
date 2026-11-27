@@ -1,4 +1,4 @@
-# Architecture Blueprint: Multi-Tenant AI Agent & MCP Gateway on Google Cloud Apigee (Enhanced v2.0)
+# Architecture Blueprint: Multi-Tenant AI Agent & MCP Gateway on Google Cloud Apigee 
 
 ## 1. Executive Summary & Enhancement Changelog
 
