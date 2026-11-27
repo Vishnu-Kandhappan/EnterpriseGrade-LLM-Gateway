@@ -1,4 +1,4 @@
-# Architecture Blueprint: Multi-Tenant AI Agent & MCP Gateway on Google Cloud Apigee
+# Governance control Architecture Blueprint: Multi-Tenant AI Agent & MCP Gateway on Google Cloud Apigee
 
 ## 1. Executive Summary & Enhancement Changelog
 
