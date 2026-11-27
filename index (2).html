@@ -1,0 +1,1519 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentGate GCP — Enterprise LLM &amp; MCP Governance Gateway</title>
+  <meta name="description" content="Enterprise LLM & MCP Governance Gateway on Google Cloud (Project: llm-gateway-515405, us-central1) powered by Apigee, Vertex AI, MCP Toolbox, and Private Service Connect." />
+
+  <!-- Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            gcp: {
+              blue: '#1a73e8',
+              blueDark: '#8ab4f8',
+              emerald: '#188038',
+              emeraldDark: '#81c995',
+              purple: '#7b1fa2',
+              purpleDark: '#d7aefb',
+              amber: '#e37400',
+              amberDark: '#fdd663',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Custom Styles for Interactive SVG Architecture & Theme Tokens -->
+  <style>
+    :root {
+      --svg-bg: #ffffff;
+      --svg-text-primary: #0f172a;
+      --svg-text-secondary: #475569;
+      --svg-text-muted: #64748b;
+      --svg-line: #475569;
+      --svg-pill-bg: #ffffff;
+      --svg-pill-border: #cbd5e1;
+
+      --zone-project-bg: #f8fafc;
+      --zone-project-stroke: #1a73e8;
+
+      --zone-agent-bg: #f8fafc;
+      --zone-agent-stroke: #64748b;
+
+      --zone-alb-bg: #eff6ff;
+      --zone-alb-stroke: #1a73e8;
+
+      --zone-vpc-bg: #ecfdf5;
+      --zone-vpc-stroke: #188038;
+
+      --zone-apigee-bg: #f5f3ff;
+      --zone-apigee-stroke: #7b1fa2;
+
+      --zone-telemetry-bg: #fffbeb;
+      --zone-telemetry-stroke: #e37400;
+
+      --node-bg: #ffffff;
+      --node-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    html.dark {
+      --svg-bg: #0f172a;
+      --svg-text-primary: #f1f5f9;
+      --svg-text-secondary: #cbd5e1;
+      --svg-text-muted: #94a3b8;
+      --svg-line: #94a3b8;
+      --svg-pill-bg: #1e293b;
+      --svg-pill-border: #475569;
+
+      --zone-project-bg: #0b1220;
+      --zone-project-stroke: #60a5fa;
+
+      --zone-agent-bg: #1e293b;
+      --zone-agent-stroke: #94a3b8;
+
+      --zone-alb-bg: rgba(26, 115, 232, 0.10);
+      --zone-alb-stroke: #60a5fa;
+
+      --zone-vpc-bg: rgba(24, 128, 56, 0.10);
+      --zone-vpc-stroke: #34d399;
+
+      --zone-apigee-bg: rgba(123, 31, 162, 0.14);
+      --zone-apigee-stroke: #c084fc;
+
+      --zone-telemetry-bg: rgba(227, 116, 0, 0.12);
+      --zone-telemetry-stroke: #fbbf24;
+
+      --node-bg: #1e293b;
+      --node-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Interactive SVG Node Styling */
+    .arch-node {
+      cursor: pointer;
+      transition: opacity 0.25s ease, transform 0.2s ease, filter 0.25s ease;
+    }
+
+    .arch-node:hover .node-rect {
+      filter: drop-shadow(0 4px 10px rgba(26, 115, 232, 0.22));
+      stroke-width: 2.2;
+    }
+
+    .arch-node.is-selected .node-rect {
+      stroke-width: 2.8 !important;
+      filter: drop-shadow(0 0 0 3px rgba(26, 115, 232, 0.28));
+    }
+
+    .arch-node.is-dimmed {
+      opacity: 0.24;
+    }
+
+    /* Interactive SVG Flow Paths */
+    .flow-edge {
+      transition: opacity 0.25s ease, stroke 0.25s ease, stroke-width 0.25s ease;
+    }
+
+    .flow-edge.is-dimmed {
+      opacity: 0.15;
+    }
+
+    .flow-edge.is-active path.edge-line {
+      stroke-width: 2.6;
+      stroke-dasharray: 8 5;
+      animation: flowDash 0.85s linear infinite;
+    }
+
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -26;
+      }
+    }
+
+    /* Subtle scrollbar for diagram container */
+    .diagram-scroll::-webkit-scrollbar {
+      height: 8px;
+    }
+    .diagram-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .diagram-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+
+  <!-- Prevent theme flash on load -->
+  <script>
+    (function () {
+      try {
+        const stored = localStorage.getItem('agentgate-theme');
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (stored === 'dark' || (!stored && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {
+        // Ignore storage errors in restricted environments
+      }
+    })();
+  </script>
+</head>
+
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-blue-100 selection:text-blue-900 dark:selection:bg-blue-900/50 dark:selection:text-blue-100">
+
+  <!-- ==================== STICKY NAVIGATION BAR ==================== -->
+  <header class="sticky top-0 z-50 backdrop-blur-md bg-white/85 dark:bg-slate-950/85 border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Brand -->
+        <a href="#top" class="flex items-center gap-3 group">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1a73e8] via-[#7b1fa2] to-[#188038] flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7.5 4.25v8.5L12 20l-7.5-4.25v-8.5L12 3z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 12l7.5-4.25M12 12v8M12 12L4.5 7.75" />
+            </svg>
+          </div>
+          <div>
+            <span class="font-bold text-slate-900 dark:text-white tracking-tight text-base block leading-tight">AgentGate GCP</span>
+            <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400 hidden sm:block">llm-gateway-515405</span>
+          </div>
+        </a>
+
+        <!-- Desktop Navigation Links -->
+        <nav class="hidden md:flex items-center gap-1 text-sm font-medium">
+          <a href="#architecture" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#1a73e8] dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Architecture</a>
+          <a href="#flows" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#1a73e8] dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Traffic Flows</a>
+          <a href="#ports" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#1a73e8] dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Port Matrix</a>
+          <a href="#vpc" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#1a73e8] dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">VPC &amp; Subnets</a>
+          <a href="#checklist" class="px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#1a73e8] dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">Production Checklist</a>
+        </nav>
+
+        <!-- Right Controls: Theme Toggle + Mobile Menu -->
+        <div class="flex items-center gap-2">
+          <button
+            id="themeToggle"
+            type="button"
+            aria-label="Toggle Light and Dark Mode"
+            class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            <!-- Sun Icon (shown in dark mode) -->
+            <svg id="iconSun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-10h-1M4.34 12h-1m15.07 6.07l-.7-.7M6.29 6.29l-.7-.7m12.72 0l-.7.7M6.29 17.71l-.7.7M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <!-- Moon Icon (shown in light mode) -->
+            <svg id="iconMoon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+
+          <button
+            id="mobileMenuBtn"
+            type="button"
+            aria-label="Toggle Menu"
+            class="md:hidden p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Drawer -->
+    <div id="mobileMenu" class="hidden md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 space-y-1">
+      <a href="#architecture" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Architecture</a>
+      <a href="#flows" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Traffic Flows</a>
+      <a href="#ports" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Port Matrix</a>
+      <a href="#vpc" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">VPC &amp; Subnets</a>
+      <a href="#checklist" class="mobile-nav-link block px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Production Checklist</a>
+    </div>
+  </header>
+
+  <!-- ==================== HERO SECTION ==================== -->
+  <main id="top" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-14">
+    <section class="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 sm:p-10">
+      <!-- Subtle GCP accent bar -->
+      <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#1a73e8] via-[#7b1fa2] via-[#188038] to-[#e37400]"></div>
+
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8">
+        <div class="max-w-3xl space-y-5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#1a73e8] dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60">
+            <span class="w-2 h-2 rounded-full bg-[#188038] animate-pulse"></span>
+            GCP Reference Architecture · Zero-Trust Agentic Control Plane
+          </div>
+
+          <div>
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              AgentGate <span class="text-[#1a73e8] dark:text-blue-400">GCP</span>
+            </h1>
+            <p class="mt-2.5 text-lg sm:text-xl font-medium text-slate-600 dark:text-slate-300">
+              Enterprise LLM &amp; MCP Governance Gateway on Google Cloud
+            </p>
+          </div>
+
+          <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+            A unified, multi-tenant API governance plane that mediates AI Agent traffic to
+            <strong class="text-slate-800 dark:text-slate-200">Vertex AI Gemini APIs</strong> and
+            <strong class="text-slate-800 dark:text-slate-200">Google MCP Toolbox for Databases</strong>.
+            Built with Regional External ALB, Private Service Connect (PSC), Apigee OAuth2/Quota policies,
+            private VPC database connectivity, and zero-latency asynchronous telemetry.
+          </p>
+
+          <!-- Status & Tech Badges -->
+          <div class="flex flex-wrap gap-2.5 pt-1">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+              <span class="text-[#1a73e8] dark:text-blue-400">Project:</span> llm-gateway-515405
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+              <span class="text-[#188038] dark:text-emerald-400">Region:</span> us-central1
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-purple-50 dark:bg-purple-950/50 text-[#7b1fa2] dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60">
+              Apigee + Vertex AI + MCP Toolbox
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-[#1a73e8] dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+              Private Service Connect (PSC)
+            </span>
+          </div>
+        </div>
+
+        <!-- Quick Architecture Metrics -->
+        <div class="grid grid-cols-2 gap-3 lg:w-80 shrink-0">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Ingress Security</div>
+            <div class="mt-1 text-lg font-bold text-slate-900 dark:text-white font-mono">HTTPS :443</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">OAuth2 Bearer + TLS</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Rate Governance</div>
+            <div class="mt-1 text-lg font-bold text-[#7b1fa2] dark:text-purple-400 font-mono">30/s · 60/m</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">SpikeArrest + Quota</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Data Plane</div>
+            <div class="mt-1 text-lg font-bold text-[#188038] dark:text-emerald-400 font-mono">Private IP</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">PSC NEG + TCP :5432</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Observability</div>
+            <div class="mt-1 text-lg font-bold text-[#e37400] dark:text-amber-400 font-mono">Async Logs</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Zero latency impact</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INTERACTIVE ARCHITECTURE DIAGRAM & INSPECTOR ==================== -->
+    <section id="architecture" class="space-y-5 scroll-mt-20">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Interactive Architecture Diagram</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Filter traffic paths below or click any GCP component to inspect its exact resource name, port, authentication, and role.
+          </p>
+        </div>
+
+        <!-- View Mode Tabs: Interactive SVG vs Static PNG -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/80 dark:bg-slate-800 border border-slate-300/60 dark:border-slate-700 self-start sm:self-auto">
+          <button
+            id="tabInteractive"
+            type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+          >
+            Interactive SVG
+          </button>
+          <button
+            id="tabStaticPng"
+            type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+          >
+            Static PNG View
+          </button>
+        </div>
+      </div>
+
+      <!-- Traffic Flow Highlight Filters -->
+      <div id="flows" class="scroll-mt-24 flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-2">Traffic Flow:</span>
+        <button type="button" data-flow="all" class="flow-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-[#1a73e8] text-white shadow-sm">
+          All Flows
+        </button>
+        <button type="button" data-flow="oauth" class="flow-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-purple-50 dark:hover:bg-purple-950/50 hover:text-[#7b1fa2] dark:hover:text-purple-300">
+          OAuth Token Flow
+        </button>
+        <button type="button" data-flow="llm" class="flow-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-[#188038] dark:hover:text-emerald-300">
+          LLM Inference (<span class="font-mono">/v1/models/**</span>)
+        </button>
+        <button type="button" data-flow="mcp" class="flow-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-[#1a73e8] dark:hover:text-blue-300">
+          MCP Tooling (<span class="font-mono">/mcp/**</span>)
+        </button>
+        <button type="button" data-flow="telemetry" class="flow-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 hover:text-[#e37400] dark:hover:text-amber-300">
+          Async Telemetry
+        </button>
+      </div>
+
+      <!-- Panel A: Interactive SVG Architecture -->
+      <div id="panelInteractive" class="space-y-5">
+        <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span class="font-mono">LLM Gateway on GCP Project: llm-gateway-515405 (us-central1)</span>
+            <span class="hidden sm:inline">Click any node to inspect details</span>
+          </div>
+
+          <div class="diagram-scroll overflow-x-auto p-3 sm:p-5 bg-[var(--svg-bg)]">
+            <svg
+              id="archSvg"
+              viewBox="0 0 1320 690"
+              class="w-full min-w-[980px] h-auto select-none"
+              role="img"
+              aria-label="Interactive GCP Architecture Diagram for AgentGate GCP"
+            >
+              <defs>
+                <!-- Arrowhead Markers -->
+                <marker id="arrow-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--svg-line)" />
+                </marker>
+                <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1a73e8" />
+                </marker>
+                <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#7b1fa2" />
+                </marker>
+                <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#188038" />
+                </marker>
+                <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#e37400" />
+                </marker>
+              </defs>
+
+              <!-- ================= CONTAINERS / ZONES ================= -->
+
+              <!-- Left Zone: AI Agents -->
+              <rect x="16" y="42" width="156" height="252" rx="14" fill="var(--zone-agent-bg)" stroke="var(--zone-agent-stroke)" stroke-width="1.5" />
+              <text x="30" y="68" font-size="12" font-weight="700" fill="var(--svg-text-primary)">AI Agents (OAuth2)</text>
+
+              <!-- Outer GCP Project Container -->
+              <rect x="218" y="16" width="880" height="658" rx="18" fill="var(--zone-project-bg)" stroke="var(--zone-project-stroke)" stroke-width="1.8" />
+              <text x="238" y="40" font-size="13" font-weight="700" fill="#1a73e8">GCP Project: llm-gateway-515405 (us-central1)</text>
+
+              <!-- Regional External ALB Zone -->
+              <rect x="236" y="54" width="230" height="602" rx="14" fill="var(--zone-alb-bg)" stroke="var(--zone-alb-stroke)" stroke-width="1.5" />
+              <text x="252" y="76" font-size="12" font-weight="700" fill="#1a73e8">Regional External ALB (STANDARD)</text>
+
+              <!-- VPC Zone -->
+              <rect x="496" y="54" width="584" height="602" rx="14" fill="var(--zone-vpc-bg)" stroke="var(--zone-vpc-stroke)" stroke-width="1.5" />
+              <text x="514" y="76" font-size="12" font-weight="700" fill="#188038">VPC: llm-gateway-vpc</text>
+
+              <!-- Apigee Runtime Zone -->
+              <rect x="514" y="90" width="548" height="246" rx="14" fill="var(--zone-apigee-bg)" stroke="var(--zone-apigee-stroke)" stroke-width="1.5" />
+              <text x="532" y="112" font-size="12" font-weight="700" fill="#7b1fa2">Apigee Runtime (eval-instance) · Proxy: ai-agent-gateway</text>
+              <text x="532" y="318" font-size="10.5" font-weight="500" fill="var(--svg-text-muted)">PreFlow pipeline (runs on every API request)</text>
+
+              <!-- Right Zone: Telemetry -->
+              <rect x="1124" y="90" width="180" height="270" rx="14" fill="var(--zone-telemetry-bg)" stroke="var(--zone-telemetry-stroke)" stroke-width="1.5" />
+              <text x="1140" y="114" font-size="12" font-weight="700" fill="#e37400">Telemetry</text>
+
+              <!-- ================= CONNECTING FLOW EDGES ================= -->
+
+              <!-- Edge 1: AI Agents -> Forwarding Rule -->
+              <g class="flow-edge" data-flows="oauth llm mcp">
+                <path class="edge-line" d="M 172 127 L 248 127" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <rect x="178" y="101" width="64" height="20" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="210" y="114" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="var(--svg-text-primary)">HTTPS:443</text>
+              </g>
+
+              <!-- Edge 2: Forwarding Rule -> URL Map -->
+              <g class="flow-edge" data-flows="oauth llm mcp">
+                <path class="edge-line" d="M 351 164 L 351 190" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+              </g>
+
+              <!-- Edge 3: URL Map -> Backend Service -->
+              <g class="flow-edge" data-flows="oauth llm mcp">
+                <path class="edge-line" d="M 351 260 L 351 286" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+              </g>
+
+              <!-- Edge 4: Backend Service -> PSC NEG -->
+              <g class="flow-edge" data-flows="oauth llm mcp">
+                <path class="edge-line" d="M 351 356 L 351 382" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+              </g>
+
+              <!-- Edge 5: PSC NEG -> oauth-token-service (OAuth Token Flow) -->
+              <g class="flow-edge" data-flows="oauth">
+                <path class="edge-line" d="M 450 412 L 480 412 L 480 159 L 528 159" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <rect x="444" y="176" width="76" height="19" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="482" y="189" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" font-weight="600" fill="#7b1fa2">POST /oauth</text>
+              </g>
+
+              <!-- Edge 6: PSC NEG -> OAuth2 Verify (Main API Flow) -->
+              <g class="flow-edge" data-flows="llm mcp">
+                <path class="edge-line" d="M 450 436 L 504 436 L 504 258 L 528 258" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <rect x="428" y="346" width="128" height="20" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="492" y="359" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#1a73e8">PSC Private Link :443</text>
+              </g>
+
+              <!-- Edge 7: PreFlow Pipeline Connections -->
+              <g class="flow-edge" data-flows="llm mcp">
+                <path class="edge-line" d="M 648 258 L 662 258" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <path class="edge-line" d="M 770 258 L 784 258" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <path class="edge-line" d="M 904 258 L 918 258" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+              </g>
+
+              <!-- Edge 8: Set Auth Headers -> Vertex AI Gemini API -->
+              <g class="flow-edge" data-flows="llm">
+                <path class="edge-line" d="M 956 292 L 956 356 L 648 356 L 648 402" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <rect x="676" y="345" width="234" height="21" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="793" y="359" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#188038">/v1/models/** · GoogleAccessToken · 443</text>
+              </g>
+
+              <!-- Edge 9: Set Auth Headers -> Cloud Run mcp-toolbox -->
+              <g class="flow-edge" data-flows="mcp">
+                <path class="edge-line" d="M 1012 292 L 1012 380 L 924 380 L 924 402" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <rect x="854" y="369" width="194" height="21" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="951" y="383" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#1a73e8">/mcp/** · GoogleIDToken · 443</text>
+              </g>
+
+              <!-- Edge 10: Cloud Run mcp-toolbox -> Cloud SQL PostgreSQL -->
+              <g class="flow-edge" data-flows="mcp">
+                <path class="edge-line" d="M 924 502 L 924 544" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <rect x="856" y="513" width="136" height="20" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="924" y="526" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#188038">Private IP · TCP 5432</text>
+              </g>
+
+              <!-- Edge 11: PostClientFlow -> Cloud Logging -->
+              <g class="flow-edge" data-flows="telemetry">
+                <path class="edge-line" d="M 1044 159 L 1136 159" fill="none" stroke="var(--svg-line)" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-default)" />
+                <rect x="1056" y="147" width="68" height="20" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="1090" y="160" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#e37400">async :443</text>
+              </g>
+
+              <!-- Edge 12: Cloud Logging -> BigQuery -->
+              <g class="flow-edge" data-flows="telemetry">
+                <path class="edge-line" d="M 1214 192 L 1214 264" fill="none" stroke="var(--svg-line)" stroke-width="1.8" marker-end="url(#arrow-default)" />
+                <rect x="1188" y="218" width="52" height="20" rx="6" fill="var(--svg-pill-bg)" stroke="var(--svg-pill-border)" stroke-width="1" />
+                <text x="1214" y="231" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#e37400">sink</text>
+              </g>
+
+              <!-- ================= INTERACTIVE COMPONENT NODES ================= -->
+
+              <!-- Node: Tenant A -->
+              <g class="arch-node" data-id="agent-a" data-flows="oauth llm mcp">
+                <rect class="node-rect" x="30" y="88" width="128" height="72" rx="10" fill="var(--node-bg)" stroke="#64748b" stroke-width="1.4" />
+                <text x="94" y="118" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text-primary)">AI Agent</text>
+                <text x="94" y="135" text-anchor="middle" font-size="10.5" fill="var(--svg-text-secondary)">Tenant A</text>
+                <text x="94" y="150" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="var(--svg-text-muted)">OAuth2 Bearer</text>
+              </g>
+
+              <!-- Node: Tenant B -->
+              <g class="arch-node" data-id="agent-b" data-flows="oauth llm mcp">
+                <rect class="node-rect" x="30" y="182" width="128" height="72" rx="10" fill="var(--node-bg)" stroke="#64748b" stroke-width="1.4" />
+                <text x="94" y="212" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text-primary)">AI Agent</text>
+                <text x="94" y="229" text-anchor="middle" font-size="10.5" fill="var(--svg-text-secondary)">Tenant B</text>
+                <text x="94" y="244" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="var(--svg-text-muted)">OAuth2 Bearer</text>
+              </g>
+
+              <!-- Node: Forwarding Rule -->
+              <g class="arch-node" data-id="alb-forwarding" data-flows="oauth llm mcp">
+                <rect class="node-rect" x="252" y="90" width="198" height="74" rx="10" fill="var(--node-bg)" stroke="#1a73e8" stroke-width="1.4" />
+                <text x="351" y="111" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-text-primary)">Forwarding Rule</text>
+                <text x="351" y="126" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#1a73e8">apigee-frontend</text>
+                <text x="351" y="141" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="var(--svg-text-secondary)">$GATEWAY_IP · TCP 443</text>
+                <text x="351" y="155" text-anchor="middle" font-size="9" fill="var(--svg-text-muted)">Cert: apigee-poc-cert</text>
+              </g>
+
+              <!-- Node: URL Map -->
+              <g class="arch-node" data-id="alb-urlmap" data-flows="oauth llm mcp">
+                <rect class="node-rect" x="252" y="194" width="198" height="66" rx="10" fill="var(--node-bg)" stroke="#1a73e8" stroke-width="1.4" />
+                <text x="351" y="215" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-text-primary)">URL Map</text>
+                <text x="351" y="231" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#1a73e8">apigee-url-map</text>
+                <text x="351" y="247" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="var(--svg-text-secondary)">/* → apigee-backend</text>
+              </g>
+
+              <!-- Node: Backend Service -->
+              <g class="arch-node" data-id="alb-backend" data-flows="oauth llm mcp">
+                <rect class="node-rect" x="252" y="290" width="198" height="66" rx="10" fill="var(--node-bg)" stroke="#1a73e8" stroke-width="1.4" />
+                <text x="351" y="311" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-text-primary)">Backend Service</text>
+                <text x="351" y="327" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#1a73e8">apigee-backend</text>
+                <text x="351" y="343" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="var(--svg-text-secondary)">protocol: HTTPS / 443</text>
+              </g>
+
+              <!-- Node: PSC NEG -->
+              <g class="arch-node" data-id="alb-psc" data-flows="oauth llm mcp">
+                <rect class="node-rect" x="252" y="386" width="198" height="76" rx="10" fill="var(--node-bg)" stroke="#1a73e8" stroke-width="1.4" />
+                <text x="351" y="407" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-text-primary)">PSC NEG</text>
+                <text x="351" y="422" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#1a73e8">apigee-psc-neg</text>
+                <text x="351" y="437" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="var(--svg-text-secondary)">private-service-connect</text>
+                <text x="351" y="451" text-anchor="middle" font-size="9" fill="var(--svg-text-muted)">→ Apigee Service Attachment</text>
+              </g>
+
+              <!-- Node: Subnets Summary Card -->
+              <g class="arch-node" data-id="vpc-subnets" data-flows="oauth llm mcp">
+                <rect class="node-rect" x="252" y="492" width="198" height="148" rx="10" fill="var(--node-bg)" stroke="#94a3b8" stroke-width="1.3" />
+                <text x="351" y="512" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text-primary)">Subnets (llm-gateway-vpc)</text>
+                <text x="264" y="534" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#1a73e8">10.10.0.0/24 proxy-subnet</text>
+                <text x="272" y="548" font-size="9" fill="var(--svg-text-muted)">↳ LB Envoy proxies</text>
+                <text x="264" y="570" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#188038">10.10.1.0/24 core-subnet</text>
+                <text x="272" y="584" font-size="9" fill="var(--svg-text-muted)">↳ PSC NEG + Cloud Run egress</text>
+                <text x="264" y="606" font-size="9.5" font-family="JetBrains Mono, monospace" font-weight="600" fill="#7b1fa2">10.10.4.0/22 apigee-range</text>
+                <text x="272" y="620" font-size="9" fill="var(--svg-text-muted)">↳ Apigee runtime (peered)</text>
+              </g>
+
+              <!-- Node: oauth-token-service -->
+              <g class="arch-node" data-id="apigee-oauth-svc" data-flows="oauth">
+                <rect class="node-rect" x="532" y="126" width="196" height="66" rx="10" fill="var(--node-bg)" stroke="#7b1fa2" stroke-width="1.4" />
+                <text x="630" y="147" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-text-primary)">oauth-token-service</text>
+                <text x="630" y="163" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="#7b1fa2">POST /oauth/token</text>
+                <text x="630" y="179" text-anchor="middle" font-size="9.5" fill="var(--svg-text-muted)">Issues OAuth2 access_token</text>
+              </g>
+
+              <!-- Node: PostClientFlow ML-LogTelemetry -->
+              <g class="arch-node" data-id="apigee-telemetry" data-flows="telemetry llm mcp">
+                <rect class="node-rect" x="760" y="126" width="284" height="66" rx="10" fill="var(--node-bg)" stroke="#7b1fa2" stroke-width="1.4" />
+                <text x="902" y="147" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--svg-text-primary)">PostClientFlow: ML-LogTelemetry</text>
+                <text x="902" y="163" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="#e37400">MessageLogging · async</text>
+                <text x="902" y="179" text-anchor="middle" font-size="9.5" fill="var(--svg-text-muted)">Zero client latency impact</text>
+              </g>
+
+              <!-- Node: OAuth2 Verify -->
+              <g class="arch-node" data-id="apigee-verify" data-flows="llm mcp">
+                <rect class="node-rect" x="532" y="224" width="116" height="68" rx="10" fill="var(--node-bg)" stroke="#7b1fa2" stroke-width="1.4" />
+                <text x="590" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text-primary)">OAuth2 Verify</text>
+                <text x="590" y="262" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="#7b1fa2">VerifyJWT /</text>
+                <text x="590" y="276" text-anchor="middle" font-size="9" font-family="JetBrains Mono, monospace" fill="#7b1fa2">OAuthV2</text>
+              </g>
+
+              <!-- Node: Spike Arrest -->
+              <g class="arch-node" data-id="apigee-spike" data-flows="llm mcp">
+                <rect class="node-rect" x="666" y="224" width="104" height="68" rx="10" fill="var(--node-bg)" stroke="#7b1fa2" stroke-width="1.4" />
+                <text x="718" y="248" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text-primary)">Spike Arrest</text>
+                <text x="718" y="268" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" font-weight="600" fill="#7b1fa2">30 / sec</text>
+              </g>
+
+              <!-- Node: RPM & TPM Quota -->
+              <g class="arch-node" data-id="apigee-quota" data-flows="llm mcp">
+                <rect class="node-rect" x="788" y="224" width="116" height="68" rx="10" fill="var(--node-bg)" stroke="#7b1fa2" stroke-width="1.4" />
+                <text x="846" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text-primary)">RPM &amp; TPM</text>
+                <text x="846" y="260" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--svg-text-primary)">Quota</text>
+                <text x="846" y="276" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="#7b1fa2">60 req / min</text>
+              </g>
+
+              <!-- Node: Set Auth Headers -->
+              <g class="arch-node" data-id="apigee-route" data-flows="llm mcp">
+                <rect class="node-rect" x="922" y="224" width="122" height="68" rx="10" fill="var(--node-bg)" stroke="#7b1fa2" stroke-width="1.4" />
+                <text x="983" y="248" text-anchor="middle" font-size="11" font-weight="700" fill="var(--svg-text-primary)">Set Auth Headers</text>
+                <text x="983" y="268" text-anchor="middle" font-size="9.5" fill="var(--svg-text-secondary)">Route by Path</text>
+              </g>
+
+              <!-- Node: Vertex AI Gemini API -->
+              <g class="arch-node" data-id="vertex-ai" data-flows="llm">
+                <rect class="node-rect" x="532" y="406" width="232" height="96" rx="10" fill="var(--node-bg)" stroke="#188038" stroke-width="1.5" />
+                <text x="648" y="427" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text-primary)">Vertex AI Gemini API</text>
+                <text x="648" y="443" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="#188038">us-central1 · HTTPS 443</text>
+                <text x="550" y="462" font-size="10" fill="var(--svg-text-secondary)">• gemini-2.0-flash</text>
+                <text x="550" y="477" font-size="10" fill="var(--svg-text-secondary)">• gemini-2.5-pro</text>
+                <text x="550" y="492" font-size="10" fill="var(--svg-text-secondary)">• SSE streaming enabled</text>
+              </g>
+
+              <!-- Node: Cloud Run mcp-toolbox -->
+              <g class="arch-node" data-id="cloud-run-mcp" data-flows="mcp">
+                <rect class="node-rect" x="804" y="406" width="240" height="96" rx="10" fill="var(--node-bg)" stroke="#188038" stroke-width="1.5" />
+                <text x="924" y="427" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text-primary)">Cloud Run: mcp-toolbox</text>
+                <text x="924" y="443" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="#188038">HTTPS 443 · Container :8080</text>
+                <text x="822" y="462" font-size="10" fill="var(--svg-text-secondary)">• Streamable HTTP / SSE</text>
+                <text x="822" y="477" font-size="10" fill="var(--svg-text-secondary)">• tools.yaml config</text>
+                <text x="822" y="492" font-size="10" fill="var(--svg-text-secondary)">• SQL query tools</text>
+              </g>
+
+              <!-- Node: Cloud SQL PostgreSQL -->
+              <g class="arch-node" data-id="cloud-sql" data-flows="mcp">
+                <rect class="node-rect" x="804" y="548" width="240" height="86" rx="10" fill="var(--node-bg)" stroke="#188038" stroke-width="1.5" />
+                <text x="924" y="570" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text-primary)">Cloud SQL PostgreSQL</text>
+                <text x="924" y="586" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#188038">poc-agent-db · TCP 5432</text>
+                <text x="924" y="603" text-anchor="middle" font-size="9.5" fill="var(--svg-text-secondary)">db-f1-micro · Private IP in VPC</text>
+                <text x="924" y="619" text-anchor="middle" font-size="9.5" font-family="JetBrains Mono, monospace" fill="var(--svg-text-muted)">DB: agent_tools</text>
+              </g>
+
+              <!-- Node: Cloud Logging -->
+              <g class="arch-node" data-id="cloud-logging" data-flows="telemetry">
+                <rect class="node-rect" x="1140" y="126" width="148" height="66" rx="10" fill="var(--node-bg)" stroke="#e37400" stroke-width="1.4" />
+                <text x="1214" y="154" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text-primary)">Cloud Logging</text>
+                <text x="1214" y="172" text-anchor="middle" font-size="10" font-family="JetBrains Mono, monospace" fill="#e37400">HTTPS 443</text>
+              </g>
+
+              <!-- Node: BigQuery Log Sink -->
+              <g class="arch-node" data-id="bigquery-sink" data-flows="telemetry">
+                <rect class="node-rect" x="1140" y="268" width="148" height="68" rx="10" fill="var(--node-bg)" stroke="#e37400" stroke-width="1.4" />
+                <text x="1214" y="295" text-anchor="middle" font-size="12" font-weight="700" fill="var(--svg-text-primary)">BigQuery</text>
+                <text x="1214" y="313" text-anchor="middle" font-size="10" fill="var(--svg-text-secondary)">Log Sink (optional)</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Component Inspector Card -->
+        <div id="inspectorCard" class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 transition">
+          <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span id="inspCategory" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold uppercase tracking-wider bg-purple-100 text-[#7b1fa2] dark:bg-purple-950/70 dark:text-purple-300">
+                  Apigee Policy
+                </span>
+                <span class="text-xs text-slate-400 dark:text-slate-500">Component Inspector</span>
+              </div>
+              <h3 id="inspTitle" class="mt-2 text-xl font-bold text-slate-900 dark:text-white">
+                Apigee PreFlow — OAuth2 Token Verification
+              </h3>
+            </div>
+
+            <button
+              id="copyResourceBtn"
+              type="button"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-mono font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition self-start"
+            >
+              <span id="inspResourceBadge">ai-agent-gateway / VerifyJWT</span>
+              <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-5">
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Port &amp; Protocol</div>
+              <div id="inspPort" class="mt-1.5 text-sm font-mono font-semibold text-slate-900 dark:text-slate-100">HTTPS / TCP 443 (via PSC NEG)</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Authentication</div>
+              <div id="inspAuth" class="mt-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">OAuth2 Bearer Token (VerifyJWT / OAuthV2)</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70">
+              <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Exact Resource</div>
+              <div id="inspResource" class="mt-1.5 text-sm font-mono text-[#1a73e8] dark:text-blue-400 break-all">Proxy: ai-agent-gateway (eval-instance)</div>
+            </div>
+          </div>
+
+          <div class="mt-4 p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/25 border border-blue-100 dark:border-blue-900/40">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[#1a73e8] dark:text-blue-400">Architectural Role</div>
+            <p id="inspRole" class="mt-1 text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              Executes on every incoming API call before routing. Validates the tenant's OAuth2 access token issued by oauth-token-service and extracts developer/app claims for downstream quota enforcement and audit logging.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel B: Static PNG Architecture View -->
+      <div id="panelStaticPng" class="hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Static PNG Reference Diagram</h3>
+            <p class="text-xs font-mono text-slate-500 dark:text-slate-400">./GCP Apigee AI Gateway Architecture.png</p>
+          </div>
+          <a
+            href="./GCP Apigee AI Gateway Architecture.png"
+            target="_blank"
+            rel="noopener"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition self-start"
+          >
+            Open Full Image
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            </svg>
+          </a>
+        </div>
+
+        <div id="pngContainer" class="flex justify-center">
+          <img
+            id="staticDiagramImg"
+            src="./GCP Apigee AI Gateway Architecture.png"
+            alt="GCP Apigee AI Gateway Architecture Diagram"
+            class="max-w-full h-auto rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm"
+            onerror="handlePngError()"
+          />
+        </div>
+
+        <!-- Clean Fallback Hint when PNG is not yet committed alongside index.html -->
+        <div id="pngFallback" class="hidden rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/40 p-8 text-center space-y-3">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-400 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <h4 class="text-base font-bold text-slate-900 dark:text-white">Static PNG Diagram Not Found in Repository Root</h4>
+          <p class="text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
+            To display the static PNG here on GitHub Pages, commit your exported diagram file to the same directory as <code class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-xs">index.html</code> with the exact filename:
+          </p>
+          <div class="inline-block px-3.5 py-2 rounded-xl bg-slate-900 text-emerald-400 font-mono text-xs">
+            ./GCP Apigee AI Gateway Architecture.png
+          </div>
+          <div class="pt-2">
+            <button type="button" onclick="switchDiagramTab('interactive')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#1a73e8] text-white hover:bg-blue-700 transition">
+              Return to Interactive SVG Diagram
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PORT & PROTOCOL MATRIX ==================== -->
+    <section id="ports" class="space-y-5 scroll-mt-20">
+      <div>
+        <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Port &amp; Protocol Matrix</h2>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          End-to-end network hop breakdown from external AI Agent ingress to private PostgreSQL data access and asynchronous telemetry.
+        </p>
+      </div>
+
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <th class="py-3.5 px-5">Hop</th>
+                <th class="py-3.5 px-5">Source</th>
+                <th class="py-3.5 px-5">Destination</th>
+                <th class="py-3.5 px-5">Protocol / Port</th>
+                <th class="py-3.5 px-5">Auth &amp; Transport Notes</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+              <!-- Hop 1 -->
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                <td class="py-4 px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-950 text-[#1a73e8] dark:text-blue-300 text-xs font-bold mr-2">1</span>
+                  Client Ingress
+                </td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">AI Agents (Tenant A / B)</td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Regional External ALB (<code class="font-mono text-xs text-[#1a73e8] dark:text-blue-400">$GATEWAY_IP</code>)</td>
+                <td class="py-4 px-5 whitespace-nowrap">
+                  <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60">HTTPS / TCP 443</span>
+                </td>
+                <td class="py-4 px-5 text-slate-600 dark:text-slate-400">TLS 1.2+ (<code class="font-mono text-xs">apigee-poc-cert</code>), OAuth2 Bearer Token</td>
+              </tr>
+
+              <!-- Hop 2 -->
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                <td class="py-4 px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-950 text-[#1a73e8] dark:text-blue-300 text-xs font-bold mr-2">2</span>
+                  LB to Apigee
+                </td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">ALB Backend (<code class="font-mono text-xs">apigee-backend</code>)</td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Apigee Service Attachment (<code class="font-mono text-xs">eval-instance</code>)</td>
+                <td class="py-4 px-5 whitespace-nowrap">
+                  <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-purple-50 dark:bg-purple-950/60 text-[#7b1fa2] dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60">HTTPS / TCP 443</span>
+                </td>
+                <td class="py-4 px-5 text-slate-600 dark:text-slate-400">Private Service Connect (<code class="font-mono text-xs">apigee-psc-neg</code>), zero public egress</td>
+              </tr>
+
+              <!-- Hop 3 -->
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                <td class="py-4 px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950 text-[#188038] dark:text-emerald-300 text-xs font-bold mr-2">3</span>
+                  LLM Inference
+                </td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Apigee (<code class="font-mono text-xs">ai-agent-gateway</code>)</td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Vertex AI Gemini API (<code class="font-mono text-xs">us-central1</code>)</td>
+                <td class="py-4 px-5 whitespace-nowrap">
+                  <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-[#188038] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">HTTPS / TCP 443</span>
+                </td>
+                <td class="py-4 px-5 text-slate-600 dark:text-slate-400"><code class="font-mono text-xs">/v1/models/**</code>, SSE streaming enabled, <code class="font-mono text-xs">GoogleAccessToken</code></td>
+              </tr>
+
+              <!-- Hop 4 -->
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                <td class="py-4 px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950 text-[#188038] dark:text-emerald-300 text-xs font-bold mr-2">4</span>
+                  MCP Tooling
+                </td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Apigee (<code class="font-mono text-xs">ai-agent-gateway</code>)</td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Cloud Run (<code class="font-mono text-xs">mcp-toolbox</code>)</td>
+                <td class="py-4 px-5 whitespace-nowrap">
+                  <div class="flex flex-col gap-1 items-start">
+                    <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-[#188038] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">HTTPS / TCP 443</span>
+                    <span class="text-[11px] font-mono text-slate-500 dark:text-slate-400">Container: TCP 8080</span>
+                  </div>
+                </td>
+                <td class="py-4 px-5 text-slate-600 dark:text-slate-400"><code class="font-mono text-xs">/mcp/**</code>, Streamable HTTP / SSE, <code class="font-mono text-xs">GoogleIDToken</code></td>
+              </tr>
+
+              <!-- Hop 5 -->
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                <td class="py-4 px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-950 text-[#188038] dark:text-emerald-300 text-xs font-bold mr-2">5</span>
+                  Database Access
+                </td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Cloud Run (<code class="font-mono text-xs">mcp-toolbox</code>)</td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Cloud SQL PostgreSQL (<code class="font-mono text-xs">poc-agent-db</code>)</td>
+                <td class="py-4 px-5 whitespace-nowrap">
+                  <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300/70 dark:border-slate-700">TCP 5432</span>
+                </td>
+                <td class="py-4 px-5 text-slate-600 dark:text-slate-400">Direct VPC Egress via <code class="font-mono text-xs">core-subnet</code> (<code class="font-mono text-xs">10.10.1.0/24</code>) to Private IP</td>
+              </tr>
+
+              <!-- Hop 6 -->
+              <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                <td class="py-4 px-5 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-100 dark:bg-amber-950 text-[#e37400] dark:text-amber-300 text-xs font-bold mr-2">6</span>
+                  Telemetry
+                </td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Apigee (<code class="font-mono text-xs">PostClientFlow</code>)</td>
+                <td class="py-4 px-5 text-slate-700 dark:text-slate-300">Cloud Logging → BigQuery</td>
+                <td class="py-4 px-5 whitespace-nowrap">
+                  <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-[#e37400] dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">HTTPS / TCP 443</span>
+                </td>
+                <td class="py-4 px-5 text-slate-600 dark:text-slate-400">Async <code class="font-mono text-xs">MessageLogging</code> (<code class="font-mono text-xs">ML-LogTelemetry</code>), zero latency hit</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VPC & SUBNET ALLOCATION ==================== -->
+    <section id="vpc" class="space-y-5 scroll-mt-20">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">VPC &amp; Subnet Allocation</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Dedicated CIDR segmentation inside <code class="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 font-mono text-xs text-slate-800 dark:text-slate-200">llm-gateway-vpc</code> (<code class="font-mono text-xs">us-central1</code>).
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <!-- Subnet 1 -->
+        <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between hover:border-[#1a73e8]/50 transition">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-xl font-mono text-xs font-bold bg-blue-50 dark:bg-blue-950/70 text-[#1a73e8] dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/60">
+                10.10.0.0/24
+              </span>
+              <span class="text-[11px] font-mono text-slate-400">256 IPs</span>
+            </div>
+            <h3 class="mt-4 text-lg font-bold text-slate-900 dark:text-white font-mono">proxy-subnet</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Regional Envoy proxy-only subnet dedicated to the Regional External Application Load Balancer (<code class="font-mono text-xs">REGIONAL_MANAGED_PROXY</code>).
+            </p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Consumer</span>
+            <span class="font-medium text-slate-800 dark:text-slate-200">LB Envoy Proxies</span>
+          </div>
+        </div>
+
+        <!-- Subnet 2 -->
+        <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between hover:border-[#188038]/50 transition">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-xl font-mono text-xs font-bold bg-emerald-50 dark:bg-emerald-950/70 text-[#188038] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                10.10.1.0/24
+              </span>
+              <span class="text-[11px] font-mono text-slate-400">256 IPs</span>
+            </div>
+            <h3 class="mt-4 text-lg font-bold text-slate-900 dark:text-white font-mono">core-subnet</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Hosts the <code class="font-mono text-xs">apigee-psc-neg</code> private endpoint and serves as the Cloud Run Direct VPC Egress subnet to reach Cloud SQL privately.
+            </p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Consumer</span>
+            <span class="font-medium text-slate-800 dark:text-slate-200">PSC NEG + Cloud Run Egress</span>
+          </div>
+        </div>
+
+        <!-- Subnet 3 -->
+        <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 flex flex-col justify-between hover:border-[#7b1fa2]/50 transition">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-3 py-1 rounded-xl font-mono text-xs font-bold bg-purple-50 dark:bg-purple-950/70 text-[#7b1fa2] dark:text-purple-300 border border-purple-200/80 dark:border-purple-800/60">
+                10.10.4.0/22
+              </span>
+              <span class="text-[11px] font-mono text-slate-400">1,024 IPs</span>
+            </div>
+            <h3 class="mt-4 text-lg font-bold text-slate-900 dark:text-white font-mono">apigee-range</h3>
+            <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Service Networking / VPC Peering IP allocation reserved exclusively for the managed Apigee <code class="font-mono text-xs">eval-instance</code> runtime.
+            </p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+            <span>Consumer</span>
+            <span class="font-medium text-slate-800 dark:text-slate-200">Apigee Runtime (Peered)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PRODUCTION READINESS CHECKLIST ==================== -->
+    <section id="checklist" class="space-y-5 scroll-mt-20">
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm p-6 sm:p-8">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Production Readiness Checklist</h2>
+            <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              Hardening steps to promote this POC architecture to an enterprise production deployment.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-3 self-start sm:self-auto">
+            <div class="text-right">
+              <div id="checklistCounter" class="text-sm font-bold font-mono text-[#1a73e8] dark:text-blue-400">0 / 4 Completed</div>
+              <div class="w-36 h-2 mt-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div id="checklistBar" class="h-full bg-gradient-to-r from-[#1a73e8] to-[#188038] rounded-full transition-all duration-300" style="width: 0%;"></div>
+              </div>
+            </div>
+            <button
+              id="resetChecklistBtn"
+              type="button"
+              class="px-3 py-1.5 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div id="checklistItems" class="mt-5 space-y-3">
+          <!-- Item 1 -->
+          <label class="checklist-row flex items-start gap-4 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 cursor-pointer transition">
+            <input type="checkbox" data-check-id="tls-cert" class="prod-check mt-1 w-5 h-5 rounded-md accent-[#1a73e8] cursor-pointer shrink-0" />
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white">
+                Replace self-signed <code class="font-mono text-xs text-[#1a73e8] dark:text-blue-400">apigee-poc-cert</code> with Google-managed SSL certificate
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400">
+                Provision via Certificate Manager and attach a strict SSL Policy enforcing TLS 1.2+ on <code class="font-mono">apigee-frontend</code>.
+              </p>
+            </div>
+          </label>
+
+          <!-- Item 2 -->
+          <label class="checklist-row flex items-start gap-4 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 cursor-pointer transition">
+            <input type="checkbox" data-check-id="cloudrun-iam" class="prod-check mt-1 w-5 h-5 rounded-md accent-[#1a73e8] cursor-pointer shrink-0" />
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white">
+                Restrict Cloud Run (<code class="font-mono text-xs text-[#188038] dark:text-emerald-400">mcp-toolbox</code>) ingress to Internal / Load Balancing &amp; require IAM auth
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400">
+                Ensure only Apigee's service account with a valid <code class="font-mono">GoogleIDToken</code> can invoke MCP SQL tools—never the public internet.
+              </p>
+            </div>
+          </label>
+
+          <!-- Item 3 -->
+          <label class="checklist-row flex items-start gap-4 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 cursor-pointer transition">
+            <input type="checkbox" data-check-id="cloudsql-ssl" class="prod-check mt-1 w-5 h-5 rounded-md accent-[#1a73e8] cursor-pointer shrink-0" />
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white">
+                Enforce <code class="font-mono text-xs text-[#188038] dark:text-emerald-400">require_ssl</code> on Cloud SQL (TCP 5432) or use Cloud SQL Auth Proxy
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400">
+                Enable TLS encryption in transit for <code class="font-mono">poc-agent-db</code> and adopt IAM Database Authentication instead of static credentials.
+              </p>
+            </div>
+          </label>
+
+          <!-- Item 4 -->
+          <label class="checklist-row flex items-start gap-4 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 cursor-pointer transition">
+            <input type="checkbox" data-check-id="cloud-armor" class="prod-check mt-1 w-5 h-5 rounded-md accent-[#1a73e8] cursor-pointer shrink-0" />
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-slate-900 dark:text-white">
+                Attach Cloud Armor L7 DDoS &amp; WAF security policy to <code class="font-mono text-xs text-[#1a73e8] dark:text-blue-400">apigee-backend</code>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400">
+                Block volumetric attacks, OWASP Top-10 payloads, and unauthorized geo/IP ranges at the Google Cloud edge before consuming Apigee proxy capacity.
+              </p>
+            </div>
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="mt-16 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+      <div class="flex items-center gap-2">
+        <span class="font-semibold text-slate-800 dark:text-slate-200">AgentGate GCP</span>
+        <span>·</span>
+        <span>Enterprise LLM &amp; MCP Governance Gateway</span>
+      </div>
+      <div class="font-mono">
+        Project: llm-gateway-515405 · Region: us-central1 · VPC: llm-gateway-vpc
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== INLINE INTERACTIVE SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ----------------------------------------------------------------
+       * 1. COMPONENT METADATA FOR INTERACTIVE INSPECTOR
+       * ---------------------------------------------------------------- */
+      const COMPONENT_DATA = {
+        'agent-a': {
+          category: 'External Client',
+          categoryClass: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+          title: 'AI Agent — Tenant A',
+          resource: 'External AI Agent Client (Tenant A)',
+          badge: 'Tenant A · OAuth2 Client',
+          port: 'HTTPS / TCP 443 (Outbound TLS 1.2+)',
+          auth: 'OAuth2 Bearer Token (Authorization header)',
+          role: 'Autonomous AI agent representing Tenant A. Obtains a short-lived OAuth2 access token from /oauth/token, then sends LLM prompts (/v1/models/**) and database tool calls (/mcp/**) through the single governed gateway endpoint.'
+        },
+        'agent-b': {
+          category: 'External Client',
+          categoryClass: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+          title: 'AI Agent — Tenant B',
+          resource: 'External AI Agent Client (Tenant B)',
+          badge: 'Tenant B · OAuth2 Client',
+          port: 'HTTPS / TCP 443 (Outbound TLS 1.2+)',
+          auth: 'OAuth2 Bearer Token (Authorization header)',
+          role: 'Multi-tenant AI agent isolated by Apigee API Product credentials and per-app RPM/TPM quotas. Shares the same Regional External ALB while maintaining strict tenant-level rate limits and audit attribution.'
+        },
+        'alb-forwarding': {
+          category: 'Regional External ALB',
+          categoryClass: 'bg-blue-100 text-[#1a73e8] dark:bg-blue-950/70 dark:text-blue-300',
+          title: 'Forwarding Rule (apigee-frontend)',
+          resource: 'apigee-frontend · Static IP: $GATEWAY_IP (STANDARD Tier)',
+          badge: 'apigee-frontend',
+          port: 'HTTPS / TCP 443',
+          auth: 'TLS Termination via apigee-poc-cert',
+          role: 'Public ingress front door in us-central1 using STANDARD network tier for cost efficiency. Terminates client TLS connections on TCP 443 and hands traffic off to the regional URL Map.'
+        },
+        'alb-urlmap': {
+          category: 'Regional External ALB',
+          categoryClass: 'bg-blue-100 text-[#1a73e8] dark:bg-blue-950/70 dark:text-blue-300',
+          title: 'URL Map (apigee-url-map)',
+          resource: 'apigee-url-map (/* → apigee-backend)',
+          badge: 'apigee-url-map',
+          port: 'HTTPS / TCP 443 (L7 Envoy Routing)',
+          auth: 'Managed by Regional External ALB',
+          role: 'L7 routing rule inside the Regional Envoy proxy subnet (10.10.0.0/24). Forwards all paths (/*) cleanly to apigee-backend so Apigee remains the single source of truth for API path routing.'
+        },
+        'alb-backend': {
+          category: 'Regional External ALB',
+          categoryClass: 'bg-blue-100 text-[#1a73e8] dark:bg-blue-950/70 dark:text-blue-300',
+          title: 'Backend Service (apigee-backend)',
+          resource: 'apigee-backend (protocol: HTTPS)',
+          badge: 'apigee-backend',
+          port: 'HTTPS / TCP 443',
+          auth: 'End-to-End TLS to Apigee Runtime',
+          role: 'Maintains encrypted HTTPS connections from the Regional External ALB to the Apigee PSC NEG backend. Ideal attachment point for Cloud Armor WAF & DDoS security policies in production.'
+        },
+        'alb-psc': {
+          category: 'Private Service Connect',
+          categoryClass: 'bg-blue-100 text-[#1a73e8] dark:bg-blue-950/70 dark:text-blue-300',
+          title: 'PSC NEG (apigee-psc-neg)',
+          resource: 'apigee-psc-neg → Apigee Service Attachment (eval-instance)',
+          badge: 'apigee-psc-neg',
+          port: 'HTTPS / TCP 443 (Private Link)',
+          auth: 'GCP Private Service Connect',
+          role: 'Bridges the Regional External ALB directly to the Apigee Service Attachment inside core-subnet (10.10.1.0/24) over Google’s private backbone with zero public internet egress.'
+        },
+        'vpc-subnets': {
+          category: 'VPC Networking',
+          categoryClass: 'bg-emerald-100 text-[#188038] dark:bg-emerald-950/70 dark:text-emerald-300',
+          title: 'VPC Subnet Allocation (llm-gateway-vpc)',
+          resource: '10.10.0.0/24 | 10.10.1.0/24 | 10.10.4.0/22',
+          badge: 'llm-gateway-vpc',
+          port: 'Internal Private RFC 1918 Routing',
+          auth: 'VPC Firewall & Service Networking Peering',
+          role: 'Segments network planes cleanly: proxy-subnet (10.10.0.0/24) for Envoy L7 proxies, core-subnet (10.10.1.0/24) for PSC NEG & Cloud Run Direct VPC Egress, and apigee-range (10.10.4.0/22) for Apigee runtime peering.'
+        },
+        'apigee-oauth-svc': {
+          category: 'Apigee Proxy',
+          categoryClass: 'bg-purple-100 text-[#7b1fa2] dark:bg-purple-950/70 dark:text-purple-300',
+          title: 'OAuth Token Service (oauth-token-service)',
+          resource: 'Proxy: oauth-token-service (POST /oauth/token)',
+          badge: 'oauth-token-service',
+          port: 'HTTPS / TCP 443',
+          auth: 'Client Credentials Grant (OAuthV2 GenerateAccessToken)',
+          role: 'Dedicated Apigee proxy responsible for authenticating AI Agent client credentials and minting scoped OAuth2 access_tokens for multi-tenant governance.'
+        },
+        'apigee-telemetry': {
+          category: 'Apigee PostClientFlow',
+          categoryClass: 'bg-amber-100 text-[#e37400] dark:bg-amber-950/70 dark:text-amber-300',
+          title: 'Async Telemetry (ML-LogTelemetry)',
+          resource: 'PostClientFlow: ML-LogTelemetry (MessageLogging)',
+          badge: 'ML-LogTelemetry',
+          port: 'HTTPS / TCP 443 (Async)',
+          auth: 'Apigee Runtime Service Account (Logs Writer)',
+          role: 'Executes in PostClientFlow after the response is returned to the AI Agent. Ships structured request metadata, tenant IDs, latency, and status codes to Cloud Logging with zero latency impact.'
+        },
+        'apigee-verify': {
+          category: 'Apigee PreFlow Policy',
+          categoryClass: 'bg-purple-100 text-[#7b1fa2] dark:bg-purple-950/70 dark:text-purple-300',
+          title: 'OAuth2 Token Verification',
+          resource: 'Proxy: ai-agent-gateway · VerifyJWT / OAuthV2',
+          badge: 'ai-agent-gateway / VerifyOAuth2',
+          port: 'HTTPS / TCP 443 (via PSC NEG)',
+          auth: 'OAuth2 Bearer Token Validation',
+          role: 'First stage of the PreFlow pipeline on every API call. Verifies token signature, expiration, and API product authorization before any downstream compute or LLM quota is consumed.'
+        },
+        'apigee-spike': {
+          category: 'Apigee PreFlow Policy',
+          categoryClass: 'bg-purple-100 text-[#7b1fa2] dark:bg-purple-950/70 dark:text-purple-300',
+          title: 'Spike Arrest Policy (30/sec)',
+          resource: 'Proxy: ai-agent-gateway · SpikeArrest (30ps)',
+          badge: 'SpikeArrest (30/sec)',
+          port: 'In-Memory Apigee Runtime Policy',
+          auth: 'Applied per Apigee Message Processor',
+          role: 'Smooths sudden traffic bursts from runaway agent loops by capping throughput at 30 requests per second, protecting Vertex AI and Cloud Run backends from traffic spikes.'
+        },
+        'apigee-quota': {
+          category: 'Apigee PreFlow Policy',
+          categoryClass: 'bg-purple-100 text-[#7b1fa2] dark:bg-purple-950/70 dark:text-purple-300',
+          title: 'RPM & TPM Quota Enforcement (60 req/min)',
+          resource: 'Proxy: ai-agent-gateway · Quota (60/min)',
+          badge: 'Quota (60 req/min)',
+          port: 'In-Memory Distributed Counter',
+          auth: 'Enforced per Tenant / Developer App',
+          role: 'Enforces multi-tenant consumption governance (60 requests/min and token budgets) so one noisy AI Agent tenant cannot exhaust shared LLM or database capacity.'
+        },
+        'apigee-route': {
+          category: 'Apigee Routing & Auth',
+          categoryClass: 'bg-purple-100 text-[#7b1fa2] dark:bg-purple-950/70 dark:text-purple-300',
+          title: 'Set Auth Headers & Path Routing',
+          resource: 'Target-VertexAI (/v1/models/**) | Target-MCP-Toolbox (/mcp/**)',
+          badge: 'Set Auth Headers',
+          port: 'HTTPS / TCP 443 (SSE Streaming ON)',
+          auth: 'Injects GoogleAccessToken (Vertex) or GoogleIDToken (Cloud Run)',
+          role: 'Strips the external client Bearer token, injects the appropriate GCP service account credential (Access Token vs. ID Token), and routes requests with Server-Sent Events (SSE) streaming enabled.'
+        },
+        'vertex-ai': {
+          category: 'LLM Inference Target',
+          categoryClass: 'bg-emerald-100 text-[#188038] dark:bg-emerald-950/70 dark:text-emerald-300',
+          title: 'Vertex AI Gemini API (us-central1)',
+          resource: 'aiplatform.googleapis.com · gemini-2.0-flash, gemini-2.5-pro',
+          badge: 'Target-VertexAI',
+          port: 'HTTPS / TCP 443 (SSE Streaming)',
+          auth: 'GoogleAccessToken (IAM Vertex AI User)',
+          role: 'Serves enterprise Gemini models (gemini-2.0-flash & gemini-2.5-pro) in us-central1. Agents never hold raw GCP credentials—Apigee mediates all inference calls on /v1/models/**.'
+        },
+        'cloud-run-mcp': {
+          category: 'MCP Tooling Target',
+          categoryClass: 'bg-emerald-100 text-[#188038] dark:bg-emerald-950/70 dark:text-emerald-300',
+          title: 'Cloud Run: Google MCP Toolbox (mcp-toolbox)',
+          resource: 'Cloud Run Service: mcp-toolbox (tools.yaml)',
+          badge: 'mcp-toolbox (:8080)',
+          port: 'HTTPS / TCP 443 (Container Port: TCP 8080)',
+          auth: 'GoogleIDToken (Cloud Run Invoker IAM)',
+          role: 'Hosts Google’s MCP Toolbox for Databases over Streamable HTTP / SSE (/mcp/**). Exposes safe, parameterized SQL query tools defined in tools.yaml and connects privately to Cloud SQL via Direct VPC Egress.'
+        },
+        'cloud-sql': {
+          category: 'Private Database',
+          categoryClass: 'bg-emerald-100 text-[#188038] dark:bg-emerald-950/70 dark:text-emerald-300',
+          title: 'Cloud SQL PostgreSQL (poc-agent-db)',
+          resource: 'poc-agent-db (db-f1-micro) · DB: agent_tools',
+          badge: 'poc-agent-db :5432',
+          port: 'PostgreSQL / TCP 5432 (Private IP only)',
+          auth: 'Private VPC Access via core-subnet (10.10.1.0/24)',
+          role: 'Stores structured enterprise data queried by AI Agents through mcp-toolbox. Configured with Private IP inside llm-gateway-vpc so it has zero public internet exposure.'
+        },
+        'cloud-logging': {
+          category: 'Observability',
+          categoryClass: 'bg-amber-100 text-[#e37400] dark:bg-amber-950/70 dark:text-amber-300',
+          title: 'Cloud Logging',
+          resource: 'Cloud Logging (Project: llm-gateway-515405)',
+          badge: 'Cloud Logging',
+          port: 'HTTPS / TCP 443',
+          auth: 'GCP IAM Logs Writer',
+          role: 'Ingests structured asynchronous telemetry logs from Apigee PostClientFlow (ML-LogTelemetry) for real-time troubleshooting, security auditing, and tenant usage tracking.'
+        },
+        'bigquery-sink': {
+          category: 'Analytics Sink',
+          categoryClass: 'bg-amber-100 text-[#e37400] dark:bg-amber-950/70 dark:text-amber-300',
+          title: 'BigQuery Log Sink (Optional)',
+          resource: 'BigQuery Export Dataset (Log Router Sink)',
+          badge: 'BigQuery Log Sink',
+          port: 'Internal Google Cloud Sink',
+          auth: 'Log Router Service Account (BigQuery Data Editor)',
+          role: 'Optional long-term analytical warehouse fed by Cloud Logging sink rules for chargeback reporting, token-usage analytics, and executive governance dashboards.'
+        }
+      };
+
+      /* ----------------------------------------------------------------
+       * 2. THEME TOGGLE (LIGHT / DARK)
+       * ---------------------------------------------------------------- */
+      const themeToggle = document.getElementById('themeToggle');
+      if (themeToggle) {
+        themeToggle.addEventListener('click', function () {
+          const isDark = document.documentElement.classList.toggle('dark');
+          try {
+            localStorage.setItem('agentgate-theme', isDark ? 'dark' : 'light');
+          } catch (e) {
+            // Ignore storage restrictions
+          }
+        });
+      }
+
+      /* ----------------------------------------------------------------
+       * 3. MOBILE NAVIGATION DRAWER
+       * ---------------------------------------------------------------- */
+      const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+      const mobileMenu = document.getElementById('mobileMenu');
+      if (mobileMenuBtn && mobileMenu) {
+        mobileMenuBtn.addEventListener('click', function () {
+          mobileMenu.classList.toggle('hidden');
+        });
+        document.querySelectorAll('.mobile-nav-link').forEach(function (link) {
+          link.addEventListener('click', function () {
+            mobileMenu.classList.add('hidden');
+          });
+        });
+      }
+
+      /* ----------------------------------------------------------------
+       * 4. INTERACTIVE SVG INSPECTOR & NODE SELECTION
+       * ---------------------------------------------------------------- */
+      const archNodes = document.querySelectorAll('.arch-node');
+      const inspCategory = document.getElementById('inspCategory');
+      const inspTitle = document.getElementById('inspTitle');
+      const inspResourceBadge = document.getElementById('inspResourceBadge');
+      const inspPort = document.getElementById('inspPort');
+      const inspAuth = document.getElementById('inspAuth');
+      const inspResource = document.getElementById('inspResource');
+      const inspRole = document.getElementById('inspRole');
+      const copyResourceBtn = document.getElementById('copyResourceBtn');
+
+      let currentBadgeText = 'ai-agent-gateway / VerifyOAuth2';
+
+      function selectNode(nodeId) {
+        const data = COMPONENT_DATA[nodeId];
+        if (!data) return;
+
+        archNodes.forEach(function (el) {
+          el.classList.toggle('is-selected', el.getAttribute('data-id') === nodeId);
+        });
+
+        inspCategory.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold uppercase tracking-wider ' + data.categoryClass;
+        inspCategory.textContent = data.category;
+        inspTitle.textContent = data.title;
+        inspResourceBadge.textContent = data.badge;
+        currentBadgeText = data.resource;
+        inspPort.textContent = data.port;
+        inspAuth.textContent = data.auth;
+        inspResource.textContent = data.resource;
+        inspRole.textContent = data.role;
+      }
+
+      archNodes.forEach(function (node) {
+        node.addEventListener('click', function () {
+          selectNode(node.getAttribute('data-id'));
+        });
+      });
+
+      // Default selected node
+      selectNode('apigee-verify');
+
+      // Copy resource identifier using execCommand for iframe compatibility
+      if (copyResourceBtn) {
+        copyResourceBtn.addEventListener('click', function () {
+          try {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = currentBadgeText;
+            tempInput.style.position = 'fixed';
+            tempInput.style.opacity = '0';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            const original = inspResourceBadge.textContent;
+            inspResourceBadge.textContent = 'Copied!';
+            setTimeout(function () {
+              inspResourceBadge.textContent = original;
+            }, 1200);
+          } catch (e) {
+            // Silent fallback if clipboard is blocked
+          }
+        });
+      }
+
+      /* ----------------------------------------------------------------
+       * 5. TRAFFIC FLOW HIGHLIGHT FILTERS
+       * ---------------------------------------------------------------- */
+      const flowButtons = document.querySelectorAll('.flow-btn');
+      const flowEdges = document.querySelectorAll('.flow-edge');
+
+      const FLOW_COLORS = {
+        oauth: { stroke: '#7b1fa2', marker: 'url(#arrow-purple)' },
+        llm: { stroke: '#188038', marker: 'url(#arrow-emerald)' },
+        mcp: { stroke: '#1a73e8', marker: 'url(#arrow-blue)' },
+        telemetry: { stroke: '#e37400', marker: 'url(#arrow-amber)' }
+      };
+
+      function applyFlowFilter(selectedFlow) {
+        // Update button styles
+        flowButtons.forEach(function (btn) {
+          const isTarget = btn.getAttribute('data-flow') === selectedFlow;
+          if (isTarget) {
+            btn.className = 'flow-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-[#1a73e8] text-white shadow-sm';
+          } else {
+            btn.className = 'flow-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700';
+          }
+        });
+
+        // Update nodes
+        archNodes.forEach(function (node) {
+          const nodeFlows = (node.getAttribute('data-flows') || '').split(' ');
+          if (selectedFlow === 'all' || nodeFlows.includes(selectedFlow)) {
+            node.classList.remove('is-dimmed');
+          } else {
+            node.classList.add('is-dimmed');
+          }
+        });
+
+        // Update edges & animate active paths
+        flowEdges.forEach(function (edge) {
+          const edgeFlows = (edge.getAttribute('data-flows') || '').split(' ');
+          const lines = edge.querySelectorAll('path.edge-line');
+
+          if (selectedFlow === 'all') {
+            edge.classList.remove('is-dimmed', 'is-active');
+            lines.forEach(function (line) {
+              line.setAttribute('stroke', 'var(--svg-line)');
+              line.setAttribute('marker-end', 'url(#arrow-default)');
+            });
+          } else if (edgeFlows.includes(selectedFlow)) {
+            edge.classList.remove('is-dimmed');
+            edge.classList.add('is-active');
+            const palette = FLOW_COLORS[selectedFlow];
+            lines.forEach(function (line) {
+              line.setAttribute('stroke', palette.stroke);
+              line.setAttribute('marker-end', palette.marker);
+            });
+          } else {
+            edge.classList.add('is-dimmed');
+            edge.classList.remove('is-active');
+            lines.forEach(function (line) {
+              line.setAttribute('stroke', 'var(--svg-line)');
+              line.setAttribute('marker-end', 'url(#arrow-default)');
+            });
+          }
+        });
+      }
+
+      flowButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          applyFlowFilter(btn.getAttribute('data-flow'));
+        });
+      });
+
+      /* ----------------------------------------------------------------
+       * 6. DIAGRAM TAB TOGGLE (INTERACTIVE SVG vs STATIC PNG)
+       * ---------------------------------------------------------------- */
+      const tabInteractive = document.getElementById('tabInteractive');
+      const tabStaticPng = document.getElementById('tabStaticPng');
+      const panelInteractive = document.getElementById('panelInteractive');
+      const panelStaticPng = document.getElementById('panelStaticPng');
+      const flowFilterBar = document.getElementById('flows');
+
+      window.switchDiagramTab = function (mode) {
+        const isInteractive = mode === 'interactive';
+        panelInteractive.classList.toggle('hidden', !isInteractive);
+        flowFilterBar.classList.toggle('hidden', !isInteractive);
+        panelStaticPng.classList.toggle('hidden', isInteractive);
+
+        if (isInteractive) {
+          tabInteractive.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm';
+          tabStaticPng.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        } else {
+          tabStaticPng.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm';
+          tabInteractive.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+        }
+      };
+
+      tabInteractive.addEventListener('click', function () {
+        window.switchDiagramTab('interactive');
+      });
+      tabStaticPng.addEventListener('click', function () {
+        window.switchDiagramTab('static');
+      });
+
+      window.handlePngError = function () {
+        const container = document.getElementById('pngContainer');
+        const fallback = document.getElementById('pngFallback');
+        if (container) container.classList.add('hidden');
+        if (fallback) fallback.classList.remove('hidden');
+      };
+
+      /* ----------------------------------------------------------------
+       * 7. INTERACTIVE PRODUCTION READINESS CHECKLIST
+       * ---------------------------------------------------------------- */
+      const checkboxes = document.querySelectorAll('.prod-check');
+      const checklistCounter = document.getElementById('checklistCounter');
+      const checklistBar = document.getElementById('checklistBar');
+      const resetChecklistBtn = document.getElementById('resetChecklistBtn');
+      const STORAGE_KEY = 'agentgate-prod-checklist';
+
+      function updateChecklistUI() {
+        const total = checkboxes.length;
+        let completed = 0;
+        const state = {};
+
+        checkboxes.forEach(function (cb) {
+          const id = cb.getAttribute('data-check-id');
+          state[id] = cb.checked;
+          if (cb.checked) completed++;
+
+          const row = cb.closest('.checklist-row');
+          if (row) {
+            row.classList.toggle('opacity-75', cb.checked);
+            row.classList.toggle('border-emerald-300', cb.checked);
+            row.classList.toggle('dark:border-emerald-800', cb.checked);
+          }
+        });
+
+        checklistCounter.textContent = completed + ' / ' + total + ' Completed';
+        checklistBar.style.width = Math.round((completed / total) * 100) + '%';
+
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+      }
+
+      // Restore saved state
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        checkboxes.forEach(function (cb) {
+          const id = cb.getAttribute('data-check-id');
+          if (saved[id]) cb.checked = true;
+        });
+      } catch (e) {
+        // Ignore parse/storage errors
+      }
+      updateChecklistUI();
+
+      checkboxes.forEach(function (cb) {
+        cb.addEventListener('change', updateChecklistUI);
+      });
+
+      if (resetChecklistBtn) {
+        resetChecklistBtn.addEventListener('click', function () {
+          checkboxes.forEach(function (cb) {
+            cb.checked = false;
+          });
+          updateChecklistUI();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
